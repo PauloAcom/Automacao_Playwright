@@ -20,10 +20,10 @@ When('cadastro um novo documento com numeração e preço dinâmicos', async ({ 
     const total = page.getByText(/^\d+ Registros?$/i);
     await expect(total).toBeVisible();
     const quantidade = Number.parseInt(await total.innerText(), 10);
-    const linhas = page.getByRole('row').filter({ has: page.getByRole('cell') });
+    const linhas = page.getByRole('grid').getByRole('row').filter({ has: page.getByRole('gridcell') });
     await expect(linhas, 'A listagem precisa mostrar todos os registros para calcular o próximo número').toHaveCount(quantidade);
 
-    const nomes = await linhas.getByRole('cell', { name: /^NOVO DOCUMENTO(?: \d+)?$/ }).allTextContents();
+    const nomes = await linhas.getByRole('gridcell', { name: /^NOVO DOCUMENTO(?: \d+)?$/ }).allTextContents();
     const ultimoNumero = nomes.reduce((maior, nome) => {
         const numero = Number(nome.trim().match(/\d+$/)?.[0] ?? 1);
         return Math.max(maior, numero);
@@ -48,9 +48,9 @@ Then('o documento criado deve aparecer na listagem com o preço informado', asyn
     await page.locator(pesquisa.campo_descricao).fill(descricao);
     await page.locator(pesquisa.botao_buscar).click();
 
-    const linha = page.getByRole('row').filter({
-        has: page.getByRole('cell', { name: descricao, exact: true }),
+    const linha = page.getByRole('grid').getByRole('row').filter({
+        has: page.getByRole('gridcell', { name: descricao, exact: true }),
     });
     await expect(linha).toHaveCount(1);
-    await expect(linha.getByRole('cell', { name: preco, exact: true })).toBeVisible();
+    await expect(linha.getByRole('gridcell', { name: preco, exact: true })).toBeVisible();
 });
