@@ -13,30 +13,44 @@ Given('que estou logado no GCONF e acesso a tela de {string}', async ({ page }, 
     await expect(page.locator(elementos_cadastro_aplicacoes.pesquisa.campo_codigo)).toBeVisible();
 });
 
-When('abro o modal de novo cadastro', async ({ page }) => {
-    await page.locator(elementos_cadastro_aplicacoes.pesquisa.botao_novo).click();
-    await expect(page.locator(elementos_cadastro_aplicacoes.cadastro.modal)).toBeVisible();
+const documentos = new WeakMap();
+const { pesquisa, cadastro } = elementos_cadastro_aplicacoes;
+
+When('cadastro um novo documento com numeração e preço dinâmicos', async ({ page }) => {
+    const total = page.getByText(/^\d+ Registros?$/i);
+    await expect(total).toBeVisible();
+    const quantidade = Number.parseInt(await total.innerText(), 10);
+    const linhas = page.getByRole('row').filter({ has: page.getByRole('cell') });
+    await expect(linhas, 'A listagem precisa mostrar todos os registros para calcular o próximo número').toHaveCount(quantidade);
+
+    const nomes = await linhas.getByRole('cell', { name: /^NOVO DOCUMENTO(?: \d+)?$/ }).allTextContents();
+    const ultimoNumero = nomes.reduce((maior, nome) => {
+        const numero = Number(nome.trim().match(/\d+$/)?.[0] ?? 1);
+        return Math.max(maior, numero);
+    }, 1);
+    const numero = ultimoNumero + 1;
+    const descricao = `NOVO DOCUMENTO ${numero}`;
+    const preco = ((10000 + (numero % 1000) * 37) / 100).toFixed(2).replace('.', ',');
+
+    await page.locator(pesquisa.botao_novo).click();
+    const campoDescricao = page.locator(cadastro.campo_descricao);
+    await expect(campoDescricao).toBeVisible();
+    await campoDescricao.fill(descricao);
+    await page.locator(cadastro.campo_sigla).fill('TESTE');
+    await page.locator(cadastro.campo_preco).fill(preco);
+    await page.locator(cadastro.botao_salvar).click();
+    await expect(campoDescricao).toBeHidden();
+    documentos.set(page, { descricao, preco });
 });
 
-When('preencho os dados do documento com descrição {string}, sigla {string} e preço {string}', async ({ page }, descricao, sigla, preco) => {
-    await page.locator(elementos_cadastro_aplicacoes.cadastro.campo_descricao).fill(descricao);
-    await page.locator(elementos_cadastro_aplicacoes.cadastro.campo_sigla).fill(sigla);
-    await page.locator(elementos_cadastro_aplicacoes.cadastro.campo_preco).fill(preco);
-});
+Then('o documento criado deve aparecer na listagem com o preço informado', async ({ page }) => {
+    const { descricao, preco } = documentos.get(page);
+    await page.locator(pesquisa.campo_descricao).fill(descricao);
+    await page.locator(pesquisa.botao_buscar).click();
 
-When('clico em salvar', async ({ page }) => {
-    await page.locator(elementos_cadastro_aplicacoes.cadastro.botao_salvar).click();
-});
-
-When('saio do formulário', async ({ page }) => {
-    await page.locator(elementos_cadastro_aplicacoes.cadastro.botao_fechar).click();
-    await page.locator(elementos_cadastro_aplicacoes.cadastro.botao_descartar).click();
-});
-
-When('clico em buscar', async ({ page }) => {
-    await page.locator(elementos_cadastro_aplicacoes.pesquisa.botao_buscar).click();
-});
-
-Then('o registro {string} deve ser exibido na listagem', async ({ page }, descricao) => {
-    await expect(page.getByRole('cell', { name: descricao }).first()).toBeVisible({ timeout: 60000 });
+    const linha = page.getByRole('row').filter({
+        has: page.getByRole('cell', { name: descricao, exact: true }),
+    });
+    await expect(linha).toHaveCount(1);
+    await expect(linha.getByRole('cell', { name: preco, exact: true })).toBeVisible();
 });
