@@ -5,7 +5,7 @@ const { elementos_cadastro_aplicacoes } = require('../../../Recursos/localizador
 
 const { Given, When, Then } = createBdd();
 
-Given('que estou logado no GCONF e acesso a tela de {string}', async ({ page }, tela) => {
+Given('que estou logado no GCONF e abro o cadastro de documentos', async ({ page }) => {
     await loginGCONF(page);
     await expect(page).not.toHaveURL(/login/);
     await page.locator(elementos_cadastro_aplicacoes.menu.menu_cadastro).click();
@@ -17,6 +17,7 @@ const documentos = new WeakMap();
 const { pesquisa, cadastro } = elementos_cadastro_aplicacoes;
 
 When('cadastro um novo documento com numeração e preço dinâmicos', async ({ page }) => {
+    // A sequência só é confiável se a grade representar todos os registros.
     const total = page.getByText(/^\d+ Registros?$/i);
     await expect(total).toBeVisible();
     const quantidade = Number.parseInt(await total.innerText(), 10);
@@ -30,6 +31,7 @@ When('cadastro um novo documento com numeração e preço dinâmicos', async ({ 
     }, 1);
     const numero = ultimoNumero + 1;
     const descricao = `NOVO DOCUMENTO ${numero}`;
+    // Calcula em centavos e formata com vírgula para a máscara do GCONF.
     const preco = ((10000 + (numero % 1000) * 37) / 100).toFixed(2).replace('.', ',');
 
     await page.locator(pesquisa.botao_novo).click();

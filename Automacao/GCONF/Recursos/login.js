@@ -1,40 +1,39 @@
-const dados = require('../../Config_Geral/Variaveis/dados_acesso.json');
+const fs = require('node:fs');
+const path = require('node:path');
 const { elementos_Login } = require('./localizadores');
 
+function dadosGCONF() {
+    const arquivo = path.join(__dirname, '../../Config_Geral/Variaveis/dados_acesso.local.json');
+    const local = fs.existsSync(arquivo)
+        ? JSON.parse(fs.readFileSync(arquivo, 'utf8')).GCONF ?? {}
+        : {};
+
+    return {
+        url: process.env.GCONF_URL || local.url,
+        usuario: process.env.GCONF_USUARIO || local.usuario,
+        senha: process.env.GCONF_SENHA || local.senha,
+    };
+}
+
+async function preencherLogin(page, url, usuario, senha) {
+    if (!url || !usuario || !senha) {
+        throw new Error('Configure GCONF_URL, GCONF_USUARIO e GCONF_SENHA ou o arquivo local indicado no README.');
+    }
+
+    const campos = elementos_Login.LOGIN;
+    await page.goto(url);
+    await page.locator(campos.campo_usuario).fill(usuario);
+    await page.locator(campos.campo_senha).fill(senha);
+    await page.getByRole(campos.botao_acessar.role, { name: campos.botao_acessar.name, exact: true }).click();
+}
 
 async function loginGCONF(page) {
-
-    await page.goto(dados.GCONF.url);
-
-    await page.locator(elementos_Login.LOGIN.campo_usuario).fill(dados.GCONF.usuario);
-
-    await page.locator(elementos_Login.LOGIN.campo_senha).fill(dados.GCONF.senha);
-
-    await page.getByRole(
-        elementos_Login.LOGIN.botao_acessar.role,
-        { name: elementos_Login.LOGIN.botao_acessar.name }
-    ).click();
-
+    const { url, usuario, senha } = dadosGCONF();
+    await preencherLogin(page, url, usuario, senha);
 }
-
 
 async function loginInvalido(page, usuario, senha) {
-
-    await page.goto(dados.GCONF.url);
-
-    await page.locator(elementos_Login.LOGIN.campo_usuario).fill(usuario);
-
-    await page.locator(elementos_Login.LOGIN.campo_senha).fill(senha);
-
-    await page.getByRole(
-        elementos_Login.LOGIN.botao_acessar.role,
-        { name: elementos_Login.LOGIN.botao_acessar.name }
-    ).click();
-
+    await preencherLogin(page, dadosGCONF().url, usuario, senha);
 }
 
-
-module.exports = {
-    loginGCONF,
-    loginInvalido
-};
+module.exports = { loginGCONF, loginInvalido };

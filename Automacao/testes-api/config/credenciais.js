@@ -1,4 +1,0 @@
-{
-  "usuario": "ADMIN",
-  "senha": "evers"
-}
