@@ -80,25 +80,16 @@ When('excluo os dois primeiros documentos criados nesta execução', async ({ pa
         await expect(linha).toHaveCount(1);
         await expect(linha.getByRole('gridcell', { name: documento.preco, exact: true })).toBeVisible();
 
-        const modal = page.locator('[aria-modal="true"], [role="dialog"], [role="alertdialog"]');
-        const botaoConfirmar = modal.filter({ visible: true }).getByRole('button', {
-            name: /^(sim(?:, excluir)?|confirmar(?: exclusão)?|excluir)$/i,
+        await linha.getByRole('menuitem', { name: 'Excluir', exact: true }).click();
+        const dialogo = page.getByRole('dialog').filter({
+            hasText: 'Excluir documento?',
         });
-        const confirmarDialogo = dialog => dialog.type() === 'confirm' ? dialog.accept() : dialog.dismiss();
-        page.once('dialog', confirmarDialogo);
-        try {
-            await linha.getByRole('menuitem', { name: 'Excluir', exact: true }).click();
-            const precisaConfirmar = await Promise.any([
-                linha.waitFor({ state: 'hidden', timeout: 8000 }).then(() => false),
-                botaoConfirmar.waitFor({ state: 'visible', timeout: 8000 }).then(() => true),
-            ]);
-            if (precisaConfirmar) {
-                await botaoConfirmar.click();
-            }
-            await expect(linha).toHaveCount(0);
-        } finally {
-            page.off('dialog', confirmarDialogo);
-        }
+        await expect(dialogo.getByText(`TESTE · ${documento.descricao}`, { exact: true })).toBeVisible();
+        await dialogo.getByRole('button', { name: 'Excluir', exact: true }).click();
+        await expect(dialogo).toBeHidden();
+
+        const linhaAposExcluir = await buscarDocumento(page, documento.descricao);
+        await expect(linhaAposExcluir).toHaveCount(0);
     }
 });
 
