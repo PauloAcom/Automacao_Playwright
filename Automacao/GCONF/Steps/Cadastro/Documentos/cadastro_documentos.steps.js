@@ -1,3 +1,4 @@
+const { randomInt } = require('node:crypto');
 const { expect } = require('@playwright/test');
 const { createBdd } = require('playwright-bdd');
 const { loginGCONF } = require('../../../Recursos/login.js');
@@ -17,20 +18,21 @@ const documentos = new WeakMap();
 const { pesquisa, cadastro } = elementos_cadastro_aplicacoes;
 
 When('cadastro um novo documento com numeração e preço dinâmicos', async ({ page }) => {
-    // A sequência só é confiável se a grade representar todos os registros.
+    // A grade completa permite conferir se o nome sorteado já existe.
     const total = page.getByText(/^\d+ Registros?$/i);
     await expect(total).toBeVisible();
     const quantidade = Number.parseInt(await total.innerText(), 10);
     const linhas = page.getByRole('grid').getByRole('row').filter({ has: page.getByRole('gridcell') });
-    await expect(linhas, 'A listagem precisa mostrar todos os registros para calcular o próximo número').toHaveCount(quantidade);
+    await expect(linhas, 'A listagem precisa mostrar todos os registros para verificar se o nome já existe').toHaveCount(quantidade);
 
-    const nomes = await linhas.getByRole('gridcell', { name: /^NOVO DOCUMENTO(?: \d+)?$/ }).allTextContents();
-    const ultimoNumero = nomes.reduce((maior, nome) => {
-        const numero = Number(nome.trim().match(/\d+$/)?.[0] ?? 1);
-        return Math.max(maior, numero);
-    }, 1);
-    const numero = ultimoNumero + 1;
-    const descricao = `NOVO DOCUMENTO ${numero}`;
+    const nomes = await linhas.getByRole('gridcell', { name: /^NOVO DOCUMENTO \d{1,6}$/ }).allTextContents();
+    const nomesExistentes = new Set(nomes.map(nome => nome.trim()));
+    let numero;
+    let descricao;
+    do {
+        numero = randomInt(1, 1_000_000);
+        descricao = `NOVO DOCUMENTO ${numero}`;
+    } while (nomesExistentes.has(descricao));
     // Calcula em centavos e formata com vírgula para a máscara do GCONF.
     const preco = ((10000 + (numero % 1000) * 37) / 100).toFixed(2).replace('.', ',');
 

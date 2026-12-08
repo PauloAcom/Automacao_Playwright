@@ -37,8 +37,8 @@ Para rodar as consultas da API, configure `QA_API_URL`, `QA_API_USUARIO` e `QA_A
 
 - Escreva o comportamento esperado em Gherkin. Mantenha os detalhes de navegação e seletores em `Steps` e `Recursos`.
 - Gere dados dinâmicos para campos de preenchimento livre, respeitando tamanho, máscara e faixa permitidos. Use valores fixos quando forem parte da regra que o cenário quer testar.
-- Valide o resultado usando os próprios dados gerados naquela execução. No CT03, a descrição usa o maior sufixo da lista mais um, e o preço é calculado em centavos a partir dessa sequência.
-- Execute o cadastro sequencial em um ambiente de testes sem outra execução simultânea do CT03. O cenário exige a grade completa antes de calcular o próximo nome. Se a grade passar a paginar ou virtualizar os registros, adapte a coleta antes de remover essa proteção.
+- Valide o resultado usando os próprios dados gerados naquela execução. No CT03, a descrição usa um número aleatório de 1 a 999999 que ainda não aparece na lista. O preço é calculado em centavos a partir desse número.
+- Execute o cadastro em um ambiente de testes sem outra execução simultânea do CT03. O cenário exige a grade completa para conferir se o nome sorteado está disponível. Se a grade passar a paginar ou virtualizar os registros, adapte a coleta antes de remover essa proteção.
 - Prefira localizadores por papel e nome acessível quando estiverem disponíveis. Use comentários curtos para registrar regras, decisões e dependências da interface que o código sozinho não explica.
 - Para registrar um fluxo existente, rode `npx playwright codegen --target=playwright-test`. Desligue a gravação antes do login, ligue depois e registre um fluxo por vez. Anote o resultado esperado e revise o código exportado em busca de dados sensíveis.
 
