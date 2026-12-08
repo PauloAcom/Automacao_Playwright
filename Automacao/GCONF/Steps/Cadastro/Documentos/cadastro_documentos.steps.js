@@ -17,7 +17,7 @@ Given('que estou logado no GCONF e abro o cadastro de documentos', async ({ page
 const documentos = new WeakMap();
 const { pesquisa, cadastro } = elementos_cadastro_aplicacoes;
 
-When('cadastro um novo documento com numeração e preço dinâmicos', async ({ page }) => {
+When('cadastro três documentos seguidos com nomes e preços dinâmicos', async ({ page }) => {
     // A grade completa permite conferir se o nome sorteado já existe.
     const total = page.getByText(/^\d+ Registros?$/i);
     await expect(total).toBeVisible();
@@ -27,15 +27,33 @@ When('cadastro um novo documento com numeração e preço dinâmicos', async ({ 
 
     const nomes = await linhas.getByRole('gridcell', { name: /^NOVO DOCUMENTO \d{1,6}$/ }).allTextContents();
     const nomesExistentes = new Set(nomes.map(nome => nome.trim()));
+    const criados = [];
+    for (let indice = 0; indice < 3; indice++) {
+        const documento = gerarDocumento(nomesExistentes);
+        await cadastrarDocumento(page, documento);
+        const linha = await buscarDocumento(page, documento.descricao);
+        await expect(linha).toHaveCount(1);
+        await expect(linha.getByRole('gridcell', { name: documento.preco, exact: true })).toBeVisible();
+        criados.push(documento);
+    }
+    documentos.set(page, criados);
+});
+
+function gerarDocumento(nomesExistentes) {
     let numero;
     let descricao;
     do {
         numero = randomInt(1, 1_000_000);
         descricao = `NOVO DOCUMENTO ${numero}`;
     } while (nomesExistentes.has(descricao));
+    nomesExistentes.add(descricao);
     // Calcula em centavos e formata com vírgula para a máscara do GCONF.
     const preco = ((10000 + (numero % 1000) * 37) / 100).toFixed(2).replace('.', ',');
 
+    return { descricao, preco };
+}
+
+async function cadastrarDocumento(page, { descricao, preco }) {
     await page.locator(pesquisa.botao_novo).click();
     const campoDescricao = page.locator(cadastro.campo_descricao);
     await expect(campoDescricao).toBeVisible();
@@ -44,17 +62,54 @@ When('cadastro um novo documento com numeração e preço dinâmicos', async ({ 
     await page.locator(cadastro.campo_preco).fill(preco);
     await page.locator(cadastro.botao_salvar).click();
     await expect(campoDescricao).toBeHidden();
-    documentos.set(page, { descricao, preco });
-});
+}
 
-Then('o documento criado deve aparecer na listagem com o preço informado', async ({ page }) => {
-    const { descricao, preco } = documentos.get(page);
+async function buscarDocumento(page, descricao) {
     await page.locator(pesquisa.campo_descricao).fill(descricao);
     await page.locator(pesquisa.botao_buscar).click();
 
-    const linha = page.getByRole('grid').getByRole('row').filter({
+    return page.getByRole('grid').getByRole('row').filter({
         has: page.getByRole('gridcell', { name: descricao, exact: true }),
     });
+}
+
+When('excluo os dois primeiros documentos criados nesta execução', async ({ page }) => {
+    // Localiza pelo nome exato criado pelo cenário, sem depender da posição na grade.
+    for (const documento of documentos.get(page).slice(0, 2)) {
+        const linha = await buscarDocumento(page, documento.descricao);
+        await expect(linha).toHaveCount(1);
+        await expect(linha.getByRole('gridcell', { name: documento.preco, exact: true })).toBeVisible();
+
+        const modal = page.locator('[aria-modal="true"], [role="dialog"], [role="alertdialog"]');
+        const botaoConfirmar = modal.filter({ visible: true }).getByRole('button', {
+            name: /^(sim(?:, excluir)?|confirmar(?: exclusão)?|excluir)$/i,
+        });
+        const confirmarDialogo = dialog => dialog.type() === 'confirm' ? dialog.accept() : dialog.dismiss();
+        page.once('dialog', confirmarDialogo);
+        try {
+            await linha.getByRole('menuitem', { name: 'Excluir', exact: true }).click();
+            const precisaConfirmar = await Promise.any([
+                linha.waitFor({ state: 'hidden', timeout: 8000 }).then(() => false),
+                botaoConfirmar.waitFor({ state: 'visible', timeout: 8000 }).then(() => true),
+            ]);
+            if (precisaConfirmar) {
+                await botaoConfirmar.click();
+            }
+            await expect(linha).toHaveCount(0);
+        } finally {
+            page.off('dialog', confirmarDialogo);
+        }
+    }
+});
+
+Then('somente o terceiro documento criado deve permanecer na listagem', async ({ page }) => {
+    for (const documento of documentos.get(page).slice(0, 2)) {
+        const linha = await buscarDocumento(page, documento.descricao);
+        await expect(linha).toHaveCount(0);
+    }
+
+    const { descricao, preco } = documentos.get(page)[2];
+    const linha = await buscarDocumento(page, descricao);
     await expect(linha).toHaveCount(1);
     await expect(linha.getByRole('gridcell', { name: preco, exact: true })).toBeVisible();
 });
