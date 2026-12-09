@@ -29,7 +29,7 @@ A suíte web usa Playwright, Chromium e Gherkin. O projeto da raiz executa o GCO
 | `npm run test:gconf -- --list` | Gera e lista os cenários sem abrir o GCONF |
 | `npm run test:gconf -- --grep CT03` | Executa somente o cenário de cadastro de documento |
 
-O CT01 verifica o acesso ao menu com credenciais válidas. O CT02 verifica se uma tentativa com usuário inválido mantém a tela de login. O CT03 cadastra três documentos e verifica a descrição e o preço de cada um. Depois exclui os dois primeiros criados pelo cenário e confirma que o terceiro permanece na listagem.
+O CT01 verifica o acesso ao menu com credenciais válidas. O CT02 verifica se uma tentativa com usuário inválido mantém a tela de login. O CT03 cadastra três documentos e verifica a descrição e o preço de cada um. Depois exclui os dois primeiros criados pelo cenário e confirma que o terceiro permanece na listagem. O CT04 cadastra um sistema e um executável com dados dinâmicos, edita o executável e reabre o formulário para conferir os valores salvos.
 
 Para rodar as consultas da API, configure `QA_API_URL`, `QA_API_USUARIO` e `QA_API_SENHA` e use `npm run test:api`. O relatório local contém status, tempo e contagem, quando aplicável.
 
