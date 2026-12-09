@@ -13,6 +13,11 @@ function linhaComTexto(page, descricao) {
     });
 }
 
+function campoSistema(page, texto) {
+    // O texto de exemplo pode ser exposto como placeholder ou nome acessível.
+    return page.getByPlaceholder(texto).or(page.getByRole('textbox', { name: texto }));
+}
+
 function formularioExecutavel(page) {
     return page.getByRole('dialog').filter({ has: page.locator('#sigla') });
 }
@@ -49,9 +54,11 @@ When('cadastro um sistema com dados dinâmicos', async ({ page }) => {
     };
 
     await page.getByRole('button', { name: 'Novo sistema', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Ex.: EVEREST', exact: true }).fill(sistema.nome);
-    await page.getByRole('textbox', { name: 'Ex.: 42', exact: true }).fill(sistema.numero);
-    await page.getByRole('textbox', { name: 'Ex.: 3.0.31.0', exact: true }).fill(sistema.versao);
+    const campoNome = campoSistema(page, 'Ex.: EVEREST');
+    await expect(campoNome, 'O campo de nome deve aparecer após clicar em Novo sistema').toBeVisible();
+    await campoNome.fill(sistema.nome);
+    await campoSistema(page, 'Ex.: 42').fill(sistema.numero);
+    await campoSistema(page, 'Ex.: 3.0.31.0').fill(sistema.versao);
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 
     const linha = linhaComTexto(page, sistema.nome);
