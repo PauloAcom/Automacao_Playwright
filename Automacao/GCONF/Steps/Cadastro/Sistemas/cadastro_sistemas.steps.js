@@ -106,7 +106,6 @@ When('edito a descrição e as opções do executável', async ({ page }) => {
 
 Then('o executável deve manter as alterações ao reabrir o sistema', async ({ page }) => {
     const { sistema, executavel } = dadosPorPagina.get(page);
-    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
     await abrirSistema(page, sistema.nome);
     await abrirExecutavel(page, executavel.descricaoEditada);
 
