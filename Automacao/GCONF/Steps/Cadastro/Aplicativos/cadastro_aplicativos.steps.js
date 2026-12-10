@@ -26,14 +26,31 @@ function linhaAplicativo(page, descricao) {
 }
 
 async function buscarAplicativoNaGrade(page, descricao) {
-    const busca = page.getByRole('toolbar').getByPlaceholder('Buscar', { exact: true });
-    await expect(busca, 'A busca da grade de aplicativos deve estar disponível').toBeVisible();
-    await busca.fill(descricao);
-    // O botão vizinho aplica a busca desta grade, sem acionar a busca do menu lateral.
-    const aplicarBusca = busca.locator('..').getByRole('button');
-    await aplicarBusca.click({ timeout: 5000 });
-    await expect(busca).toHaveValue(descricao);
-    return linhaAplicativo(page, descricao);
+    const linha = linhaAplicativo(page, descricao);
+    const grade = page.getByRole('grid');
+    const area = grade.locator('.MuiDataGrid-virtualScroller');
+    await expect(area).toBeVisible();
+
+    // A grade monta apenas as linhas próximas à área visível. Percorre a lista
+    // com sobreposição para conferir também os registros fora da primeira tela.
+    let posicao = await rolarGrade(area, true);
+    while (!await linha.count()) {
+        const proxima = await rolarGrade(area, false);
+        if (proxima === posicao) {
+            break;
+        }
+        posicao = proxima;
+    }
+    return linha;
+}
+
+async function rolarGrade(area, voltarAoInicio) {
+    return area.evaluate(async (elemento, inicio) => {
+        const incremento = Math.max(1, Math.floor(elemento.clientHeight * 0.75));
+        elemento.scrollTop = inicio ? 0 : elemento.scrollTop + incremento;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return elemento.scrollTop;
+    }, voltarAoInicio);
 }
 
 function dadosGerais(page) {
@@ -133,9 +150,15 @@ async function conferirOpcoes(page, marcadas) {
     }
 }
 
+async function encontrarAplicativoSalvo(page, descricao) {
+    await expect.poll(async () => (await buscarAplicativoNaGrade(page, descricao)).count(), {
+        message: `A grade deve mostrar uma linha para o aplicativo ${descricao}`,
+    }).toBe(1);
+    return linhaAplicativo(page, descricao);
+}
+
 async function abrirAplicativo(page, descricao) {
-    const linha = await buscarAplicativoNaGrade(page, descricao);
-    await expect(linha).toHaveCount(1);
+    const linha = await encontrarAplicativoSalvo(page, descricao);
     const menuEditar = linha.getByRole('menuitem', { name: 'Editar', exact: true });
     const botaoEditar = linha.getByRole('button', { name: 'Editar', exact: true });
     await menuEditar.or(botaoEditar).click({ timeout: 5000 });
@@ -206,7 +229,7 @@ async function prepararCadastro(page, tipo, situacao, publicacao, perfil) {
         apresentacao: `Apresentação QA ${identificador}`,
         texto: `Descrição de homologação ${identificador}`,
     };
-    await expect(linhaAplicativo(page, dados.descricao)).toHaveCount(0);
+    await expect(await buscarAplicativoNaGrade(page, dados.descricao)).toHaveCount(0);
     await page.getByRole('button', { name: 'Novo aplicativo', exact: true }).click();
     await page.locator('#descricao').fill(dados.descricao);
     await page.locator('#sigla').fill(dados.sigla);
@@ -228,8 +251,7 @@ async function prepararCadastro(page, tipo, situacao, publicacao, perfil) {
 When('cadastro um aplicativo de tipo {string}, situação {string} e publicação {string} no perfil {string}', async ({ page }, tipo, situacao, publicacao, perfil) => {
     const dados = await prepararCadastro(page, tipo, situacao, publicacao, perfil);
     await salvar(page);
-    const linhaSalva = await buscarAplicativoNaGrade(page, dados.descricao);
-    await expect(linhaSalva).toHaveCount(1);
+    await encontrarAplicativoSalvo(page, dados.descricao);
     aplicativos.set(page, dados);
 });
 
@@ -305,7 +327,7 @@ Then('o aplicativo deve manter os dados gerais e os preços informados', async (
     }
     await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
     await expect(page.locator('#nm_apresentacao')).toHaveValue(dados.apresentacao);
-    await expect(page.locator('#ds_apresentacao')).toHaveValue(dados.texto);
+    await expect(page.locator('#ds_apresentacao')).toHaveText(dados.texto);
     await conferirDataPublicacao(page, dados.publicacaoStore);
     await page.getByRole('button', { name: 'Fechar', exact: true }).click();
     if (dados.descricaoAnterior) {
@@ -320,7 +342,7 @@ Then('os textos da EVEREST Store devem permanecer após reabrir o aplicativo', a
     await abrirAplicativo(page, dados.descricao);
     await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
     await expect(page.locator('#nm_apresentacao')).toHaveValue(dados.apresentacao);
-    await expect(page.locator('#ds_apresentacao')).toHaveValue(dados.texto);
+    await expect(page.locator('#ds_apresentacao')).toHaveText(dados.texto);
     await conferirDataPublicacao(page, dados.publicacaoStore);
     await registrar('Apresentação conferida depois de salvar', dados);
 });
