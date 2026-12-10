@@ -10,11 +10,8 @@ module.exports = defineConfig({
     testDir,
     timeout: 40000,
     use: {
-        headless: false,
+        headless: true,
         locale: 'pt-BR',
-        launchOptions: {
-            slowMo: 2000,
-        },
     },
     projects: [
         {

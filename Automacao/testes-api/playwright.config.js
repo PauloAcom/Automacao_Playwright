@@ -8,10 +8,5 @@ module.exports = defineConfig({
 
   fullyParallel: false,
 
-  reporter: 'list',
-
-  use: {
-    trace: 'on',
-    ignoreHTTPSErrors: true
-  }
+  reporter: 'list'
 });

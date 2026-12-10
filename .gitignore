@@ -1,43 +1,26 @@
-# =====================================
-# DEPENDENCIAS
-# =====================================
 node_modules/
 
-
-# =====================================
-# RESULTADOS PLAYWRIGHT
-# =====================================
+# Cenários gerados, relatórios e evidências locais
+.features-gen/
 playwright-report/
 test-results/
 blob-report/
-
-# =====================================
-# EVIDENCIAS DOS TESTES
-# =====================================
 screenshots/
 videos/
 traces/
 evidencias/
+Automacao/testes-api/resultados/
 
-# =====================================
-# CREDENCIAIS E DADOS LOCAIS
-# =====================================
+# Credenciais e configurações locais
 .env
 .env.*
 !.env.example
+dados_acesso.json
+dados_acesso.local.json
 
-Config_Geral/Variaveis/dados_acesso.json
-
-# =====================================
-# ARQUIVOS TEMPORARIOS
-# =====================================
 *.log
 *.tmp
 *.bak
-
-# =====================================
-# SISTEMA OPERACIONAL
-# =====================================
 .DS_Store
 Thumbs.db
 desktop.ini

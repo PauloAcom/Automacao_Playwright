@@ -3,7 +3,7 @@ const { test, expect, request } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 
-const baseURL = 'https://homolog.everest.srv978115.hstgr.cloud';
+const baseURL = process.env.QA_API_URL;
 
 const resultados = [];
 
@@ -14,14 +14,17 @@ test.describe('Validação das consultas API - Migração ORM', () => {
   test.describe.configure({ mode: 'serial' });
 
   test.beforeAll(async () => {
+    if (!baseURL || !process.env.QA_API_USUARIO || !process.env.QA_API_SENHA) {
+      throw new Error('Configure QA_API_URL, QA_API_USUARIO e QA_API_SENHA.');
+    }
+
     api = await request.newContext({
       baseURL,
       httpCredentials: {
-        username: 'admin',
-        password: 'evers',
+        username: process.env.QA_API_USUARIO,
+        password: process.env.QA_API_SENHA,
         send: 'always'
-      },
-      ignoreHTTPSErrors: true
+      }
     });
   });
 
@@ -83,16 +86,13 @@ test.describe('Validação das consultas API - Migração ORM', () => {
           ? quantidadeRegistros
           : 'Não se aplica'
       }`);
-      console.log('Dados retornados:');
-      console.log(JSON.stringify(dados, null, 2));
 
       resultados.push({
         consulta: consulta.nome,
         endpoint: consulta.endpoint,
         statusHTTP: response.status(),
         tempoRespostaMs: tempoResposta,
-        quantidadeRegistros,
-        dadosRetornados: dados
+        quantidadeRegistros
       });
 
       expect(response.status()).toBe(200);
@@ -130,7 +130,7 @@ test.describe('Validação das consultas API - Migração ORM', () => {
     );
     console.log(`Arquivo gerado: ${arquivo}`);
 
-    await api.dispose();
+    await api?.dispose();
   });
 
 });

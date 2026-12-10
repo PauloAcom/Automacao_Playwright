@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run test:gconf --",
+    "test:gconf": "bddgen && playwright test --project=chromium",
+    "test:api": "playwright test --config Automacao/testes-api/playwright.config.js"
   },
   "keywords": [],
   "author": "",
