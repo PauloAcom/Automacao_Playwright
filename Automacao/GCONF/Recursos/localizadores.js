@@ -25,6 +25,11 @@ const elementos_cadastro_aplicacoes = {
         botao_buscar: 'button[id = "bt_buscar"]',
         botao_novo: 'button[id = "bt_novo"]'
     },
+    grid: {
+        // Funções que recebem a descrição e montam o XPath apenas para aquela linha
+        botao_editar: (parametro) => `//div[@role="row"][.//div[@role="gridcell"]//div[text()="${parametro}"]]//button[@title="Editar"]`,
+        botao_excluir: (parametro) => `//div[@role="row"][.//div[@role="gridcell"]//div[text()="${parametro}"]]//button[@title="Excluir"]`
+    },
     cadastro:{
         campo_descricao: modalCadastro + '//input[@id = "ds_documentofiscal"]',
         campo_sigla: modalCadastro + '//input[@id = "sigla"]',
