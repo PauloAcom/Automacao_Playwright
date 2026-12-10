@@ -29,15 +29,69 @@ function dadosGerais(page) {
     return page.getByRole('tab', { name: 'Dados gerais', exact: true });
 }
 
-function tipoAplicativo(page) {
-    return page.getByRole('combobox', { name: /^Tipo(?: de aplicativo)?\s*\*?$/i })
-        .or(page.getByLabel(/^Tipo(?: de aplicativo)?\s*\*?$/i));
+const perfis = {
+    catálogo: [0, [0]],
+    ads: [1, [1]],
+    datacenter: [2, [2]],
+    licença: [3, [3]],
+    listagem: [4, [4]],
+    comercial: [5, [0, 1]],
+    opções: [6, [0, 1, 2, 3, 4]],
+    store: [7, [0, 4]],
+    retorno: [8, [1, 3]],
+    obrigatórios: [9, [2, 4]],
+};
+
+const tipos = ['Aplicativo', 'Aplicativo Adicional', 'Relatório'];
+
+async function abrirOpcoes(page, campo) {
+    await campo.press('ArrowDown');
+    const lista = page.getByRole('listbox').filter({ visible: true });
+    const semOpcoes = page.locator('.MuiAutocomplete-noOptions').filter({ visible: true });
+    await expect(lista.or(semOpcoes)).toBeVisible({ timeout: 3000 });
+    return lista;
+}
+
+async function localizarTipo(page) {
+    // Identifica o campo pelo conjunto de opções gravado, pois o rótulo acessível não é exposto.
+    const conhecidos = ['cd_sistema', 'at_situacao', 'tp_publicacao', 'cd_grupo_aplicativo', 'cd_categoria'];
+    const campos = page.getByRole('combobox').filter({ visible: true });
+    for (const campo of await campos.all()) {
+        if (conhecidos.includes(await campo.getAttribute('id')) || await campo.isDisabled()) {
+            continue;
+        }
+        const lista = await abrirOpcoes(page, campo);
+        const opcoesDoCampo = await lista.getByRole('option').allTextContents();
+        await campo.press('Escape');
+        if (tipos.every(tipo => opcoesDoCampo.some(texto => texto.trim() === tipo))) {
+            return campo;
+        }
+    }
+    throw new Error('Campo de tipo não encontrado pelas opções Aplicativo, Aplicativo Adicional e Relatório.');
 }
 
 async function selecionar(page, campo, nome) {
-    await expect(campo, `O campo da opção "${nome}" deve estar visível`).toBeVisible();
-    await campo.click();
-    await page.getByRole('option', { name: nome, exact: true }).click({ timeout: 5000 });
+    const lista = await abrirOpcoes(page, campo);
+    await lista.getByRole('option', { name: nome, exact: true }).click({ timeout: 5000 });
+}
+
+async function selecionarDoCatalogo(page, seletor, indice) {
+    const campo = page.locator(seletor);
+    const lista = await abrirOpcoes(page, campo);
+    const disponiveis = lista.getByRole('option').filter({ hasNotText: /^\s*$/ });
+    const nomes = [];
+    for (const opcao of await disponiveis.all()) {
+        if (await opcao.isEnabled()) {
+            nomes.push((await opcao.innerText()).trim());
+        }
+    }
+    if (!nomes.length) {
+        await campo.press('Escape');
+        return null;
+    }
+    const nome = nomes[indice % nomes.length];
+    await lista.getByRole('option', { name: nome, exact: true }).click({ timeout: 5000 });
+    return nome;
 }
 
 async function preencherPrecos(page, { preco, adicional }) {
@@ -75,8 +129,15 @@ async function salvar(page, mensagem) {
     await expect(page.locator('#descricao')).toBeHidden();
 }
 
+async function preencherApresentacao(page, { apresentacao, texto }) {
+    await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
+    await page.locator('#nm_apresentacao').fill(apresentacao);
+    await page.locator('#ds_apresentacao').fill(texto);
+    await dadosGerais(page).click();
+}
+
 async function registrar(fase, dados) {
-    console.log(`[${fase}] ${dados.descricao} (${dados.sigla}) | preço ${dados.preco} | adicional ${dados.adicional}`);
+    console.log(`[${fase}] ${dados.descricao} (${dados.sigla}) | preço ${dados.preco} | adicional ${dados.adicional} | flags ${dados.marcadas.join(", ")}`);
     await test.info().attach(fase, { body: JSON.stringify(dados, null, 2), contentType: 'application/json' });
 }
 
@@ -87,37 +148,44 @@ Given('que estou logado no GCONF e abro o cadastro de aplicativos', async ({ pag
     await expect(page.getByRole('button', { name: 'Novo aplicativo', exact: true })).toBeVisible();
 });
 
-async function prepararCadastro(page, tipo, situacao, publicacao) {
+async function prepararCadastro(page, tipo, situacao, publicacao, perfil) {
+    const [indice, indicesMarcados] = perfis[perfil];
     // Mantém o mesmo identificador na descrição original e na descrição editada.
     const identificador = randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
     const dados = {
         identificador,
         descricao: `QA APP ${identificador}`,
         sigla: Array.from({ length: 4 }, () => String.fromCharCode(randomInt(65, 91))).join(''),
-        preco: valorMonetario(10000, 15000),
-        adicional: valorMonetario(2000, 5000),
+        preco: valorMonetario(10000 + indice * 500, 10500 + indice * 500),
+        adicional: valorMonetario(2000 + indice * 250, 2250 + indice * 250),
         tipo,
         situacao,
         publicacao,
-        marcadas: [...opcoes],
+        perfil,
+        marcadas: indicesMarcados.map(indice => opcoes[indice]),
+        apresentacao: `Apresentação QA ${identificador}`,
+        texto: `Descrição de homologação ${identificador}`,
     };
     await expect(linhaAplicativo(page, dados.descricao)).toHaveCount(0);
-    await registrar('Dados antes do cadastro', dados);
     await page.getByRole('button', { name: 'Novo aplicativo', exact: true }).click();
     await page.locator('#descricao').fill(dados.descricao);
     await page.locator('#sigla').fill(dados.sigla);
-    await selecionar(page, tipoAplicativo(page), tipo);
+    await selecionar(page, await localizarTipo(page), tipo);
     await selecionar(page, page.locator('#cd_sistema'), 'Everest Test');
     await page.getByLabel(/^\d+\s*-\s*Everest Test$/i).click({ timeout: 5000 });
     await selecionar(page, page.locator('#at_situacao'), situacao);
     await selecionar(page, page.locator('#tp_publicacao'), publicacao);
+    dados.grupo = await selecionarDoCatalogo(page, '#cd_grupo_aplicativo', indice);
+    dados.categoria = await selecionarDoCatalogo(page, '#cd_categoria', indice);
     await preencherPrecos(page, dados);
     await definirOpcoes(page, dados.marcadas);
+    await preencherApresentacao(page, dados);
+    await registrar('Dados antes do cadastro', dados);
     return dados;
 }
 
-When('cadastro um aplicativo de tipo {string}, situação {string} e publicação {string}', async ({ page }, tipo, situacao, publicacao) => {
-    const dados = await prepararCadastro(page, tipo, situacao, publicacao);
+When('cadastro um aplicativo de tipo {string}, situação {string} e publicação {string} no perfil {string}', async ({ page }, tipo, situacao, publicacao, perfil) => {
+    const dados = await prepararCadastro(page, tipo, situacao, publicacao, perfil);
     await salvar(page, /Aplicativo cadastrado com sucesso/i);
     await expect(linhaAplicativo(page, dados.descricao)).toHaveCount(1);
     aplicativos.set(page, dados);
@@ -154,13 +222,10 @@ When('altero as opções do aplicativo mantendo apenas Listar marcada', async ({
 
 When('salvo os textos de apresentação na EVEREST Store', async ({ page }) => {
     const dados = aplicativos.get(page);
-    const apresentacao = `Apresentação QA ${dados.identificador}`;
-    const texto = `Descrição de homologação ${dados.identificador}`;
+    const apresentacao = `Apresentação editada ${dados.identificador}`;
+    const texto = `Descrição editada ${dados.identificador}`;
     await abrirAplicativo(page, dados.descricao);
-    await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
-    await page.locator('#nm_apresentacao').fill(apresentacao);
-    await page.locator('#ds_apresentacao').fill(texto);
-    await dadosGerais(page).click();
+    await preencherApresentacao(page, { apresentacao, texto });
     await salvar(page, /Aplicativo editado com sucesso/i);
     aplicativos.set(page, { ...dados, apresentacao, texto });
 });
@@ -181,12 +246,24 @@ Then('o aplicativo deve manter os dados gerais e os preços informados', async (
     const dados = aplicativos.get(page);
     await abrirAplicativo(page, dados.descricao);
     await expect(page.locator('#sigla')).toHaveValue(dados.sigla);
-    await expect(tipoAplicativo(page)).toHaveValue(dados.tipo);
+    const campoTipo = await localizarTipo(page);
+    await expect.poll(() => campoTipo.evaluate(elemento => elemento.value ?? elemento.textContent.trim()))
+        .toBe(dados.tipo);
     await expect(page.locator('#at_situacao')).toHaveValue(dados.situacao);
     await expect(page.locator('#tp_publicacao')).toHaveValue(dados.publicacao);
     await expect(page.locator('#vl_preco')).toHaveValue(dados.preco);
     await expect(page.locator('#vl_adicional')).toHaveValue(dados.adicional);
     await conferirOpcoes(page, dados.marcadas);
+    await expect(page.locator('#cd_sistema')).toHaveValue('Everest Test');
+    if (dados.grupo !== null) {
+        await expect(page.locator('#cd_grupo_aplicativo')).toHaveValue(dados.grupo);
+    }
+    if (dados.categoria !== null) {
+        await expect(page.locator('#cd_categoria')).toHaveValue(dados.categoria);
+    }
+    await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
+    await expect(page.locator('#nm_apresentacao')).toHaveValue(dados.apresentacao);
+    await expect(page.locator('#ds_apresentacao')).toHaveValue(dados.texto);
     await page.getByRole('button', { name: 'Fechar', exact: true }).click();
     if (dados.descricaoAnterior) {
         await expect(linhaAplicativo(page, dados.descricaoAnterior)).toHaveCount(0);
@@ -209,7 +286,7 @@ const camposObrigatorios = {
 };
 
 When('tento cadastrar um aplicativo sem preencher {string}', async ({ page }, campo) => {
-    await prepararCadastro(page, 'Aplicativo', 'Ativo', 'Público');
+    await prepararCadastro(page, 'Aplicativo', 'Ativo', 'Público', 'obrigatórios');
     await page.locator(camposObrigatorios[campo]).clear();
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 });

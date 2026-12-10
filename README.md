@@ -46,7 +46,7 @@ Execute somente esse módulo com `npm run test:gconf -- --grep @aplicativos --wo
 | CT13 | Retorno da confirmação de descarte com preservação da edição |
 | CT14 e CT15 | Validação de descrição e sigla obrigatórias |
 
-Cada caso prepara seus próprios dados. Os registros de teste usam um identificador `QA APP` com sufixo aleatório, preservado ao editar a descrição. O terminal imprime as descrições, siglas e preços, e os anexos do Playwright registram os dados gerados e verificados. Os cenários positivos mantêm os cadastros em homologação para conferência posterior. A suíte usa o sistema de teste `Everest Test`, que deve estar disponível nesse ambiente.
+Cada caso prepara seus próprios dados. Os perfis CT05 a CT09 ativam individualmente catálogo, ADS, Data Center, licença e listagem. Os demais usam combinações adequadas ao fluxo, e cada perfil usa faixas de preço e adicional diferentes. O teste varia grupo e categoria entre as opções habilitadas quando o ambiente disponibiliza esses catálogos. Os registros de teste usam um identificador `QA APP` com sufixo aleatório, preservado ao editar a descrição. O terminal imprime as descrições, siglas e preços, e os anexos do Playwright registram os dados gerados e verificados. Os cenários positivos mantêm os cadastros em homologação para conferência posterior. A suíte usa o sistema de teste `Everest Test`, que deve estar disponível nesse ambiente.
 
 ## Adicionar cenários
 
