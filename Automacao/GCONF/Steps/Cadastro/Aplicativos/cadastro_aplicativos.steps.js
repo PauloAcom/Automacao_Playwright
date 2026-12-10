@@ -25,6 +25,13 @@ function linhaAplicativo(page, descricao) {
     });
 }
 
+async function buscarAplicativoNaGrade(page, descricao) {
+    const busca = page.getByRole('toolbar').getByPlaceholder('Buscar', { exact: true });
+    await expect(busca, 'A busca da grade de aplicativos deve estar disponível').toBeVisible();
+    await busca.fill(descricao);
+    return linhaAplicativo(page, descricao);
+}
+
 function dadosGerais(page) {
     return page.getByRole('tab', { name: 'Dados gerais', exact: true });
 }
@@ -123,7 +130,7 @@ async function conferirOpcoes(page, marcadas) {
 }
 
 async function abrirAplicativo(page, descricao) {
-    const linha = linhaAplicativo(page, descricao);
+    const linha = await buscarAplicativoNaGrade(page, descricao);
     await expect(linha).toHaveCount(1);
     const menuEditar = linha.getByRole('menuitem', { name: 'Editar', exact: true });
     const botaoEditar = linha.getByRole('button', { name: 'Editar', exact: true });
@@ -217,7 +224,8 @@ async function prepararCadastro(page, tipo, situacao, publicacao, perfil) {
 When('cadastro um aplicativo de tipo {string}, situação {string} e publicação {string} no perfil {string}', async ({ page }, tipo, situacao, publicacao, perfil) => {
     const dados = await prepararCadastro(page, tipo, situacao, publicacao, perfil);
     await salvar(page);
-    await expect(linhaAplicativo(page, dados.descricao)).toHaveCount(1);
+    const linhaSalva = await buscarAplicativoNaGrade(page, dados.descricao);
+    await expect(linhaSalva).toHaveCount(1);
     aplicativos.set(page, dados);
 });
 
@@ -297,7 +305,8 @@ Then('o aplicativo deve manter os dados gerais e os preços informados', async (
     await conferirDataPublicacao(page, dados.publicacaoStore);
     await page.getByRole('button', { name: 'Fechar', exact: true }).click();
     if (dados.descricaoAnterior) {
-        await expect(linhaAplicativo(page, dados.descricaoAnterior)).toHaveCount(0);
+        const linhaAntiga = await buscarAplicativoNaGrade(page, dados.descricaoAnterior);
+        await expect(linhaAntiga).toHaveCount(0);
     }
     await registrar('Dados conferidos depois de salvar', dados);
 });
