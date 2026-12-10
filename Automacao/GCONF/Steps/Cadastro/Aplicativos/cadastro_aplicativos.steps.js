@@ -29,6 +29,10 @@ async function buscarAplicativoNaGrade(page, descricao) {
     const busca = page.getByRole('toolbar').getByPlaceholder('Buscar', { exact: true });
     await expect(busca, 'A busca da grade de aplicativos deve estar disponível').toBeVisible();
     await busca.fill(descricao);
+    // O botão vizinho aplica a busca desta grade, sem acionar a busca do menu lateral.
+    const aplicarBusca = busca.locator('..').getByRole('button');
+    await aplicarBusca.click({ timeout: 5000 });
+    await expect(busca).toHaveValue(descricao);
     return linhaAplicativo(page, descricao);
 }
 
