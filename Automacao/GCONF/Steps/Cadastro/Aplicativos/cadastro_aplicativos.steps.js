@@ -75,6 +75,14 @@ async function selecionar(page, campo, nome) {
     await lista.getByRole('option', { name: nome, exact: true }).click({ timeout: 5000 });
 }
 
+async function conferirSistema(page) {
+    const campo = page.locator('#cd_sistema');
+    const selecao = page.getByText(/^\d+\s*-\s*Everest Test$/i);
+    // O seletor pode exibir a escolha no próprio campo ou em um item selecionado.
+    await expect.poll(async () => await campo.inputValue() === 'Everest Test' || await selecao.isVisible(),
+        { message: 'O sistema Everest Test deve estar associado ao aplicativo' }).toBe(true);
+}
+
 async function selecionarDoCatalogo(page, seletor, indice) {
     const campo = page.locator(seletor);
     const lista = await abrirOpcoes(page, campo);
@@ -171,8 +179,9 @@ async function prepararCadastro(page, tipo, situacao, publicacao, perfil) {
     await page.locator('#descricao').fill(dados.descricao);
     await page.locator('#sigla').fill(dados.sigla);
     await selecionar(page, await localizarTipo(page), tipo);
-    await selecionar(page, page.locator('#cd_sistema'), 'Everest Test');
-    await page.getByLabel(/^\d+\s*-\s*Everest Test$/i).click({ timeout: 5000 });
+    const campoSistema = page.locator('#cd_sistema');
+    await selecionar(page, campoSistema, 'Everest Test');
+    await conferirSistema(page);
     await selecionar(page, page.locator('#at_situacao'), situacao);
     await selecionar(page, page.locator('#tp_publicacao'), publicacao);
     dados.grupo = await selecionarDoCatalogo(page, '#cd_grupo_aplicativo', indice);
@@ -254,7 +263,7 @@ Then('o aplicativo deve manter os dados gerais e os preços informados', async (
     await expect(page.locator('#vl_preco')).toHaveValue(dados.preco);
     await expect(page.locator('#vl_adicional')).toHaveValue(dados.adicional);
     await conferirOpcoes(page, dados.marcadas);
-    await expect(page.locator('#cd_sistema')).toHaveValue('Everest Test');
+    await conferirSistema(page);
     if (dados.grupo !== null) {
         await expect(page.locator('#cd_grupo_aplicativo')).toHaveValue(dados.grupo);
     }
