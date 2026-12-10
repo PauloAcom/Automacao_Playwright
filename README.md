@@ -33,6 +33,21 @@ O CT01 verifica o acesso ao menu com credenciais válidas. O CT02 verifica se um
 
 Para rodar as consultas da API, configure `QA_API_URL`, `QA_API_USUARIO` e `QA_API_SENHA` e use `npm run test:api`. O relatório local contém status, tempo e contagem, quando aplicável.
 
+## Regressão de aplicativos
+
+Execute somente esse módulo com `npm run test:gconf -- --grep @aplicativos --workers=1 --headed`.
+
+| Cenários | Cobertura |
+| --- | --- |
+| CT05 a CT09 | Cadastros com variações de tipo, situação e publicação |
+| CT10 | Edição da descrição e dos dois valores monetários |
+| CT11 | Alteração das opções de catálogo, ADS, Data Center, licença e listagem |
+| CT12 | Persistência dos textos da EVEREST Store |
+| CT13 | Retorno da confirmação de descarte com preservação da edição |
+| CT14 e CT15 | Validação de descrição e sigla obrigatórias |
+
+Cada caso prepara seus próprios dados. Os registros de teste usam um identificador `QA APP` com sufixo aleatório, preservado ao editar a descrição. O terminal imprime as descrições, siglas e preços, e os anexos do Playwright registram os dados gerados e verificados. Os cenários positivos mantêm os cadastros em homologação para conferência posterior. A suíte usa o sistema de teste `Everest Test`, que deve estar disponível nesse ambiente.
+
 ## Adicionar cenários
 
 - Escreva o comportamento esperado em Gherkin. Mantenha os detalhes de navegação e seletores em `Steps` e `Recursos`.
