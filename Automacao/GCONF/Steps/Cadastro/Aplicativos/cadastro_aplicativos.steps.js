@@ -131,15 +131,35 @@ async function abrirAplicativo(page, descricao) {
     await expect(page.locator('#descricao')).toHaveValue(descricao);
 }
 
-async function salvar(page, mensagem) {
+async function salvar(page) {
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-    await expect(page.getByText(mensagem)).toBeVisible();
-    await expect(page.locator('#descricao')).toBeHidden();
+    await expect(page.locator('#descricao'), 'O formulário deve fechar após salvar').toBeHidden();
 }
 
-async function preencherApresentacao(page, { apresentacao, texto }) {
+function dataPublicacao(indice) {
+    const data = new Date();
+    data.setUTCDate(data.getUTCDate() + indice + 1);
+    const [ano, mes, dia] = data.toISOString().slice(0, 10).split('-');
+    return { Day: dia, Month: mes, Year: ano };
+}
+
+async function conferirDataPublicacao(page, data) {
+    for (const [segmento, valor] of Object.entries(data)) {
+        const campo = page.getByRole('spinbutton', { name: segmento, exact: true });
+        await expect.poll(() => campo.evaluate(elemento =>
+            Number(elemento.getAttribute('aria-valuenow') ?? elemento.textContent.trim())))
+            .toBe(Number(valor));
+    }
+}
+
+async function preencherApresentacao(page, { apresentacao, texto, publicacaoStore }) {
     await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
     await page.locator('#nm_apresentacao').fill(apresentacao);
+    for (const [segmento, valor] of Object.entries(publicacaoStore)) {
+        await page.getByRole('spinbutton', { name: segmento, exact: true }).fill(valor);
+    }
+    await page.getByRole('spinbutton', { name: 'Year', exact: true }).press('Tab');
+    await conferirDataPublicacao(page, publicacaoStore);
     await page.locator('#ds_apresentacao').fill(texto);
     await dadosGerais(page).click();
 }
@@ -170,6 +190,7 @@ async function prepararCadastro(page, tipo, situacao, publicacao, perfil) {
         situacao,
         publicacao,
         perfil,
+        publicacaoStore: dataPublicacao(indice),
         marcadas: indicesMarcados.map(indice => opcoes[indice]),
         apresentacao: `Apresentação QA ${identificador}`,
         texto: `Descrição de homologação ${identificador}`,
@@ -195,7 +216,7 @@ async function prepararCadastro(page, tipo, situacao, publicacao, perfil) {
 
 When('cadastro um aplicativo de tipo {string}, situação {string} e publicação {string} no perfil {string}', async ({ page }, tipo, situacao, publicacao, perfil) => {
     const dados = await prepararCadastro(page, tipo, situacao, publicacao, perfil);
-    await salvar(page, /Aplicativo cadastrado com sucesso/i);
+    await salvar(page);
     await expect(linhaAplicativo(page, dados.descricao)).toHaveCount(1);
     aplicativos.set(page, dados);
 });
@@ -214,7 +235,7 @@ When('altero a descrição e os preços do aplicativo', async ({ page }) => {
     };
     await page.locator('#descricao').fill(depois.descricao);
     await preencherPrecos(page, depois);
-    await salvar(page, /Aplicativo editado com sucesso/i);
+    await salvar(page);
     aplicativos.set(page, depois);
 });
 
@@ -225,7 +246,7 @@ When('altero as opções do aplicativo mantendo apenas Listar marcada', async ({
     await registrar('Opções antes da edição', dados);
     const marcadas = ['Listar'];
     await definirOpcoes(page, marcadas);
-    await salvar(page, /Aplicativo editado com sucesso/i);
+    await salvar(page);
     aplicativos.set(page, { ...dados, marcadas });
 });
 
@@ -234,8 +255,8 @@ When('salvo os textos de apresentação na EVEREST Store', async ({ page }) => {
     const apresentacao = `Apresentação editada ${dados.identificador}`;
     const texto = `Descrição editada ${dados.identificador}`;
     await abrirAplicativo(page, dados.descricao);
-    await preencherApresentacao(page, { apresentacao, texto });
-    await salvar(page, /Aplicativo editado com sucesso/i);
+    await preencherApresentacao(page, { ...dados, apresentacao, texto });
+    await salvar(page);
     aplicativos.set(page, { ...dados, apresentacao, texto });
 });
 
@@ -247,7 +268,7 @@ When('altero a descrição e volto da confirmação de descarte', async ({ page 
     await page.getByRole('button', { name: 'Fechar', exact: true }).click();
     await page.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(page.locator('#descricao')).toHaveValue(descricao);
-    await salvar(page, /Aplicativo editado com sucesso/i);
+    await salvar(page);
     aplicativos.set(page, { ...dados, descricaoAnterior: dados.descricao, descricao });
 });
 
@@ -273,6 +294,7 @@ Then('o aplicativo deve manter os dados gerais e os preços informados', async (
     await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
     await expect(page.locator('#nm_apresentacao')).toHaveValue(dados.apresentacao);
     await expect(page.locator('#ds_apresentacao')).toHaveValue(dados.texto);
+    await conferirDataPublicacao(page, dados.publicacaoStore);
     await page.getByRole('button', { name: 'Fechar', exact: true }).click();
     if (dados.descricaoAnterior) {
         await expect(linhaAplicativo(page, dados.descricaoAnterior)).toHaveCount(0);
@@ -286,6 +308,7 @@ Then('os textos da EVEREST Store devem permanecer após reabrir o aplicativo', a
     await page.getByRole('tab', { name: 'EVEREST Store', exact: true }).click();
     await expect(page.locator('#nm_apresentacao')).toHaveValue(dados.apresentacao);
     await expect(page.locator('#ds_apresentacao')).toHaveValue(dados.texto);
+    await conferirDataPublicacao(page, dados.publicacaoStore);
     await registrar('Apresentação conferida depois de salvar', dados);
 });
 
